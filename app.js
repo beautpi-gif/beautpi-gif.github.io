@@ -72,7 +72,7 @@ function reset(){if(confirm('ลบการเปลี่ยนแปลงท
 function render(){
 if(map){map.remove();map=null}
 if(!role)return login()
-if(role==='driver'){page=9;document.body.className='driver';$('#app').innerHTML=mobile();useMap();icons();return}
+if(role==='driver'){page=9;document.body.className='driver';$('#app').innerHTML=mobile();useMap();tripClock();icons();return}
 if(page===9)page=0
 let nav=i=>B(names[i],'go('+i+')','nav '+(page===i?'active':''),symbols[i])
 $('#app').innerHTML='<aside>'+logo+[0,1,2,3,4,5,6,7].map(i=>({3:'<div class="group">จัดการข้อมูล</div>',6:'<div class="group">รายงาน</div>'}[i]||'')+nav(i)).join('')+'<div class="bottom">'+nav(8)+'</div></aside><div class="shade" onclick="document.body.classList.toggle(\'collapsed\')"></div><main><header><div class="row">'+B('','document.body.classList.toggle(\'collapsed\')','flat','panel-left')+'<span class="desktop">น้ำแข็งหลอด ทะเลทอง</span></div><div class="row">'+tag('ข้อมูลจำลอง','amber')+B('ออกจากระบบ','logout()','','log-out')+'<div class="avatar">A</div><b class="desktop">ผู้ดูแลระบบ</b></div></header><section><div class="between"><h1>'+(page?names[page]:'ภาพรวมการจัดส่ง')+'</h1>'+([0,1,2,6,7].includes(page)?cal():'')+'</div>'+(page<2?overview():page===2?'<br>'+route():page<=5?'<br>'+directory():page===6?stats()+report():page===7?'<br>'+historyBox():'<br><div class="box pad stack"><h2>โหมดทดลอง</h2><p>ข้อมูลทั้งหมดเก็บในเบราว์เซอร์เครื่องนี้ ผู้ทดลองสลับบทบาทและคนขับได้ ยังไม่ได้เชื่อมต่อฐานข้อมูลหรือระบบยืนยันตัวตน</p><p>พิกัดร้านตัวอย่างและเส้นเชื่อมแสดงลำดับส่งเท่านั้น เปลี่ยนพิกัดและเพิ่มภาพหน้าร้านที่เมนูลูกค้า</p>'+B('เริ่มข้อมูลจำลองใหม่','reset()','','refresh-cw')+'</div>')+'</section></main>'
@@ -123,27 +123,22 @@ function login(){
  <form class="entry" id="login"><h1>เข้าสู่ระบบ</h1><p>เลือกบทบาทของคุณเพื่อเริ่มงาน</p><div class="roles">${['admin','driver'].map((r,i)=>B(i?'คนขับรถ':'ผู้ดูแลระบบ',"choice='"+r+"';login()",choice===r?'chosen':'',i?'truck':'layout-dashboard')).join('')}</div>
  ${field('ชื่อผู้ใช้','user','','autocomplete="off" autocapitalize="none" placeholder="กรอกชื่อผู้ใช้"')}${field('รหัสผ่าน','pass','','type=password autocomplete="off" placeholder="กรอกรหัสผ่าน"')}
  <p class="error" id="err" role="alert"></p><button class="primary">เข้าสู่ระบบ</button>
- <details class="tip" open><summary>บัญชีทดลอง · ใช้ข้อมูลจำลองเท่านั้น</summary><div>ชื่อผู้ใช้ <b>${choice}</b>　รหัสผ่าน <b>1234</b></div><small>เปิดได้ทีละบทบาทในเบราว์เซอร์นี้</small></details></form></div>`
+ <details class="tip" open><summary>บัญชีทดลอง · ใช้ข้อมูลจำลองเท่านั้น</summary><div>ชื่อผู้ใช้ <b>${choice}</b>　รหัสผ่าน <b>1234</b></div><small>เปิดได้ทีละบทบาทในเบราว์เซอร์นี้</small>${choice==='driver'?'<small>เมื่ออนุญาต GPS ระบบเก็บพิกัดล่าสุดให้ผู้ดูแลดูในแท็บนี้จนปิดแท็บ</small>':''}</details></form></div>`
  icons()
  $('#login').onsubmit=e=>{e.preventDefault();let f=e.target.elements;if(f.user.value.trim()!==choice||f.pass.value!=='1234')return $('#err').textContent='ชื่อผู้ใช้หรือรหัสผ่านไม่ตรงกับบทบาทที่เลือก'
  if(navigator.locks)navigator.locks.request(key+'-login',{ifAvailable:true},l=>{if(!l){$('#err').textContent='มีผู้ใช้ในแท็บอื่น กรุณาออกจากระบบที่แท็บนั้นก่อน';return}return new Promise(resolve=>{releaseLock=resolve;enter()})});else enter()}
 }
-function rememberPos(){
- let b=$('#remember')
- if(b.checked){sessionStorage.setItem(key+'-allow','1');keepPoint()}
- else {sessionStorage.removeItem(key+'-allow');sessionStorage.removeItem(key+'-point')}
-}
 function keepPoint(){
- if(lastPos&&sessionStorage.getItem(key+'-allow'))sessionStorage.setItem(key+'-point',JSON.stringify({pos:lastPos,day:today(),at:time()}))
+ if(lastPos&&role==='driver')sessionStorage.setItem(key+'-point',JSON.stringify({pos:lastPos,day:today(),at:time()}))
 }
 function lastGPS(){let g=JSON.parse(sessionStorage.getItem(key+'-point')||'null');return g?.day===day?g:null}
 function enter(){
  db=JSON.parse(localStorage.getItem(key)||'null')||seed();initData();prepareDay()
  role=choice;day=today();driver=0;drafts={};selected=0;viewRow=-1;page=role==='admin'?0:9
  let a=tasks(0);selected=Math.max(0,a.indexOf(current(a)));if(!pending(a).length)selected=a.length
- if(role==='driver')startGPS();save();scrollTo(0,0)
+ if(role==='driver'){db.starts??={};if(pending(a).length)db.starts[day]??=time();startGPS()}save();scrollTo(0,0)
 }
-function logout(){sessionStorage.removeItem(key+'-allow');stopGPS();role='';D.close();releaseLock?.();releaseLock=null;render();scrollTo(0,0)}
+function logout(){stopGPS();role='';D.close();releaseLock?.();releaseLock=null;render();scrollTo(0,0)}
 addEventListener('pagehide',()=>{if(role)logout()})
 function initData(){
  db.clients.forEach((c,i)=>{if(c.lat==null){let row=Math.floor(i/9),col=i%9;c.lat=13.78-row*.008;c.lng=100.49+(row%2?8-col:col)*.008;c.sample=true}})
@@ -157,7 +152,7 @@ function validate(o){
  return true
 }
 const shop=x=>db.clients[x.k],point=x=>[shop(x).lat,shop(x).lng],amount=x=>x.done?x.b:price*(+shop(x).q||1)
-function linkMap(x,photo=false){let p=point(x).join(',');return '<a target="_blank" rel="noopener" href="https://www.google.com/maps/'+(photo?'@?api=1&map_action=pano&viewpoint=':'dir/?api=1&destination=')+p+'">'+I(photo?'map-pin':'navigation')+(photo?'ดู Street View':'นำทาง')+'</a>'}
+function linkMap(x){return '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+point(x).map(n=>Number(n).toFixed(6)).join(',')+'">'+I('navigation')+'นำทาง</a>'}
 function tiles(m){L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m)}
 const current=a=>a.find(x=>!x.done&&x.arr)||a.find(x=>!x.done)
 function overview(){
@@ -193,13 +188,13 @@ function startGPS(){
  if(watch!==null||role!=='driver'||!pending(tasks(0)).length)return
  if(!navigator.geolocation){gpsMsg='เครื่องนี้ไม่รองรับตำแหน่ง';return}
  gpsMsg='กำลังขอตำแหน่ง'
- watch=navigator.geolocation.watchPosition(p=>{if(role!=='driver'||watch===null)return;gpsActive=true;gpsMsg='GPS ทำงาน · '+time()+' น.';let b=$('#gps');if(b)b.textContent=gpsMsg
+ watch=navigator.geolocation.watchPosition(p=>{if(role!=='driver'||watch===null)return;if(!gpsActive){gpsActive=true;tripClock()}
  lastPos=[p.coords.latitude,p.coords.longitude];keepPoint();locateTruck()
- },e=>{stopGPS();gpsMsg=e.code===1?'ไม่ได้อนุญาต GPS · แตะเพื่อลองใหม่':'รับตำแหน่งไม่ได้ · แตะเพื่อลองใหม่';if($('#gps'))$('#gps').textContent=gpsMsg},{enableHighAccuracy:true,maximumAge:12000,timeout:30000})
+ },e=>{stopGPS();gpsMsg=e.code===1?'ไม่ได้อนุญาต GPS · แตะเพื่อลองใหม่':'รับตำแหน่งไม่ได้ · แตะเพื่อลองใหม่';tripClock()},{enableHighAccuracy:true,maximumAge:12000,timeout:30000})
 }
-function locateTruck(){let pos=lastPos;if(pos&&map&&$('#mini')){if(truckPin)truckPin.setLatLng(pos);else truckPin=L.circleMarker(pos,{radius:8,color:'white',fillColor:'#1676db',fillOpacity:1}).addTo(map).bindTooltip('ตำแหน่งของคุณ');map.fitBounds([pos,point(tasks(0)[selected])],{padding:[25,25],maxZoom:16})}
+function locateTruck(){let pos=lastPos;if(pos&&map&&$('#mini')){if(truckPin)truckPin.setLatLng(pos);else truckPin=L.circleMarker(pos,{radius:8,color:'white',fillColor:'#1676db',fillOpacity:1}).addTo(map).bindTooltip('ตำแหน่งของคุณ');map.fitBounds([pos,point(tasks(0)[selected])],{paddingTopLeft:[62,24],paddingBottomRight:[24,31],maxZoom:16})}
 }
-function gpsToggle(){if(watch!==null){if(!confirm('หยุดอ่านตำแหน่งในรอบนี้?'))return;stopGPS()}else startGPS();$('#gps').textContent=gpsMsg}
+function gpsToggle(){if(watch!==null){if(!confirm('หยุดอ่านตำแหน่งในรอบนี้?'))return;stopGPS();gpsMsg='แตะเพื่อเปิด GPS'}else startGPS();tripClock()}
 function useMap(){if(!$('#mini'))return;let x=tasks(0)[selected];truckPin=null;map=L.map('mini',{scrollWheelZoom:false,zoomAnimation:false,fadeAnimation:false}).setView(point(x),16);tiles(map);L.marker(point(x),{icon:L.divIcon({className:'pt',iconSize:[29,29],html:String(selected+1)})}).addTo(map);locateTruck()}
 function browse(i){if(i<0||i>=tasks(0).length)return;selected=i;render();scrollTo(0,0)}
 const draft=x=>drafts[x.k]??={q:+shop(x).q||1,t:0,m:null,memo:''}
@@ -231,13 +226,60 @@ function checkout(x){
  <details ${d.memo||d.t?'open':''}><summary>ประเภทน้ำแข็งและหมายเหตุ</summary>${sel('ประเภทน้ำแข็ง','t',types,d.t,'draft(tasks(0)[selected]).t=+this.value')}<label>แจ้งผู้ดูแล<input maxlength="240" value="${esc(d.memo)}" placeholder="เช่น นัดเก็บเงินพรุ่งนี้" oninput="draft(tasks(0)[selected]).memo=this.value"></label></details>
  <div class="slider" style="margin-top:14px"><span id="prompt">${d.m===null?'เลือกวิธีรับเงินก่อน':'เลื่อนเพื่อจบงาน'}</span><input aria-label="เลื่อนเพื่อจบงาน" type=range min=0 max=100 value=0 id=slide ${d.m===null?'disabled':''} onchange="finish(this)" onpointercancel="this.value=0"></div>`
 }
+style.textContent+=`
+.driver{background:#edf3fb}
+.driver main{max-width:560px}
+.driver header{height:62px;border-radius:0 0 18px 18px;padding:0 18px}
+.driver header button{color:#476083}
+.driver section{padding:12px 14px calc(20px + env(safe-area-inset-bottom))}
+.driver .trip{background:radial-gradient(ellipse at right top,#2452a2,transparent 76%),#142959;box-shadow:0 5px 14px #16408e1c;padding:15px 17px 12px;border-radius:19px}
+.tripTitle,.timeLine,.shopTitle,.orderPanel,.orderPanel label{display:flex;align-items:center;gap:8px}
+.tripTitle{font-weight:600;font-size:17px}.tripTitle .tag{background:#ffffff21;color:white;font-size:12px;margin:0}.tripTitle span:last-child{margin-left:auto;color:#dceaff;font-size:15px}.tripTitle strong{font:700 23px Arial;color:white}
+.driver .trip .progress{height:8px;border-radius:10px;background:#ffffff30;margin:11px 0 8px}
+.driver .trip .progress div{background:linear-gradient(90deg,#32c9f5,#7cede0)}
+.timeLine{font-size:14px;color:#d6e7ff;flex-wrap:wrap;gap:3px 10px}
+.timeLine b{font-weight:600;color:white;display:flex;gap:5px;align-items:center}
+.timeLine svg{width:15px;height:15px}
+.driver #gps{font:inherit;border:0;background:none;padding:0;color:#cceaff;min-height:30px;white-space:normal}
+.driver #gps.live{color:#8bf0de;width:28px;margin-left:auto}
+.driver #gps.live svg{width:19px;height:19px}
+.driver .store{border-radius:20px;box-shadow:0 4px 18px #16346609;padding:17px;border:1px solid #dce7f5}
+.shopTitle{justify-content:space-between;margin:10px 0 5px;align-items:center}
+.shopTitle h2{margin:0;font-size:clamp(20px,5.8vw,25px);line-height:1.35;letter-spacing:-.25px}
+.shopTitle a{background:#e8f3ff;color:#075fbe;border:1px solid #cbe3ff;padding:8px 12px;font-size:15px;border-radius:13px;flex:none}
+.driver .mini,.driver .store iframe{height:clamp(130px,22svh,225px);margin:13px 0;border-radius:15px;background:#e0ebf6}
+.driver .orderPanel{padding:15px 0;background:linear-gradient(115deg,#e8f4ff,#eff8ff);border:1px solid #d2e7ff;border-radius:16px;gap:0}
+.orderPanel>div{flex:1;text-align:center;min-width:0}.orderPanel>div+div{border-left:1px solid #bbd8f2}
+.orderPanel label{font-size:14px;justify-content:center;color:#36567e;margin:0 0 4px;font-weight:600;gap:5px}
+.orderPanel label svg{width:17px;height:17px;color:#176cc8}
+.orderPanel strong{font:700 clamp(32px,9vw,42px)/1.1 Arial;letter-spacing:-1px;color:#142959}.orderPanel span{font-size:17px;margin-left:5px;font-weight:600}.orderPanel>div+div *:is(strong,span){color:#0762c1}
+.driver .store .wide{border-radius:15px;background:linear-gradient(98deg,#175ac2,#167cdf);min-height:57px;font-size:19px;gap:10px}
+.driver footer button{min-height:50px;border-radius:14px;color:#1d4278;border-color:#d3e1f3;gap:8px}
+.driver .quote #q,.driver .quote #total{font-size:29px}
+.driver .store details summary{padding:7px 0}
+@media(max-width:370px){.driver section{padding:10px}.driver .store{padding:13px}.driver .trip{padding:12px}.timeLine{font-size:12px;gap:4px}.shopTitle a{padding:7px 9px}.orderPanel strong{font-size:29px}.driver footer button{font-size:14px;padding:7px}.driver .tripTitle{font-size:15px}}
+@media(max-height:740px){.driver .mini,.driver .store iframe{height:126px;margin:9px 0}.driver .orderPanel{padding:10px 0}.driver .store{padding:13px}.driver .trip{padding:11px 14px}.driver .store .wide{min-height:50px}}
+`
+function tripClock(){
+ let g=$('#gps');if(!g)return
+ g.className=gpsActive?'live':''
+ g.title=gpsActive?'กำลังเก็บพิกัดล่าสุด · แตะเพื่อหยุด':gpsMsg
+ g.setAttribute('aria-label',g.title)
+ if(gpsActive){g.innerHTML=I('locate-fixed');icons()}else g.textContent=gpsMsg
+}
+function directionIcon(back=false){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate('+(back?180:0)+'deg)"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>'}
 function mobile(){
  let a=tasks(0),x=a[selected],c=x&&shop(x),n=done(a).length
- let top='<main><header>'+logo+B('ออกจากระบบ','logout()','flat','log-out')+'</header><section><div class="trip"><div class="between"><b>งานวันนี้ · '+n+' / '+a.length+' ร้าน</b>'+tag('ทดลอง','blue')+'</div><div class="progress"><div style="background:#69daee;width:'+100*n/(a.length||1)+'%"></div></div>'+(n<a.length?'<button id="gps" class="flat" onclick="gpsToggle()">'+esc(gpsMsg||'เปิดตำแหน่ง')+'</button><small>GPS ใช้ในหน้านี้เท่านั้น · เปิดหน้าจอไว้ระหว่างงาน</small><label style="color:white;margin:6px 0 0;font-size:13px"><input type=checkbox style="display:inline;width:16px;min-height:16px;vertical-align:middle;height:16px" onchange="rememberPos()" id=remember '+(sessionStorage.getItem(key+'-allow')?'checked':'')+'> เก็บพิกัดล่าสุดให้ผู้ดูแลดูในแท็บนี้</label>':'')+'</div>'
- if(!x)return top+'<div class="box pad"><h2>'+(a.length?'ส่งครบทุกร้านแล้ว':'ยังไม่มีงานวันนี้')+'</h2>'+(a.length?B('ดูร้านก่อนหน้า','browse('+(a.length-1)+')','wide'):'')+'</div></section></main>'
- let photo=c.embed?'<iframe title="ภาพจาก Google Maps" loading="lazy" allowfullscreen src="'+esc(c.embed)+'"></iframe>':'<div id="mini" class="mini" style="margin:12px 0"></div><small>ยังไม่มีภาพหน้าร้าน · ตรวจพิกัดก่อนนำทาง</small>'
- return top+`<div class="box store"><div class="between"><span class="step">ร้านที่ ${selected+1} จาก ${a.length}</span>${tag(x.done?'ส่งแล้ว':x.arr?'2 · ส่งและรับเงิน':'1 · เดินทาง',x.done?'':'blue')}</div><h2>${client(x)}</h2><small>${esc(c.a)}${c.sample?' · พิกัดจำลอง':''}</small>${c.note?'<div class="note">'+esc(c.note)+'</div>':''}
- ${x.done?'<p class="tip">ส่งแล้ว '+x.q+' ลูก · '+x.at+' น.</p>':x.arr?checkout(x):photo+'<div class="row" style="margin-top:10px">'+linkMap(x)+linkMap(x,true)+'</div><div class="tip between"><span>ประจำ '+c.q+' ลูก</span><b>฿'+money(c.q*price)+'</b></div>'+B('ถึงร้านแล้ว','arriveHere()','wide primary','map-pin')}
- </div><footer><button onclick="browse(${selected-1})" ${selected===0?'disabled':''}>ร้านก่อนหน้า</button><button onclick="browse(${selected+1})" ${selected===a.length-1?'disabled':''}>ร้านถัดไป</button></footer>${x!==current(a)&&current(a)?B('กลับไปยังงานปัจจุบัน','browse('+a.indexOf(current(a))+')','wide flat'):''}</section></main>`
+ let top=`<main><header>${logo}${B('ออกจากระบบ','logout()','flat','log-out')}</header><section>
+ <div class="trip"><div class="tripTitle">งานวันนี้ ${tag('ทดลอง','blue')}<span><strong>${n}</strong> / ${a.length} ร้าน</span></div>
+ <div class="progress"><div style="width:${100*n/(a.length||1)}%"></div></div>
+ ${n<a.length?'<div class="timeLine"><b>'+I('clock')+'เริ่ม '+esc(db.starts[day])+' น.</b><span>เปิดหน้าจอไว้ระหว่างงาน</span><button id="gps" onclick="gpsToggle()"></button></div>':''}</div>`
+ if(!x)return top+'<div class="box pad"><h2>'+(a.length?'ส่งครบทุกร้านแล้ว':'ยังไม่มีงานวันนี้')+'</h2>'+(a.length?B(directionIcon(true)+' ร้านก่อนหน้า','browse('+(a.length-1)+')','wide'):'')+'</div></section></main>'
+ let photo=c.embed?'<iframe title="ภาพจาก Google Maps" loading="lazy" allowfullscreen src="'+esc(c.embed)+'"></iframe>':'<div id="mini" class="mini"></div>'
+ let order=`<div class="orderPanel"><div><label>${I('package')}จำนวนประจำ</label><strong>${Number(c.q)}</strong><span>ลูก</span></div><div><label>${I('wallet')}ยอดร้านนี้</label><strong>${money(c.q*price)}</strong><span>บาท</span></div></div>`
+ return top+`<div class="box store"><div class="between"><span class="step">ร้านที่ ${selected+1} จาก ${a.length}</span>${tag(x.done?'ส่งแล้ว':x.arr?'2 · ส่งและรับเงิน':'1 · เดินทาง',x.done?'':'blue')}</div>
+ <div class="shopTitle"><h2>${client(x)}</h2>${linkMap(x)}</div><small>${esc(c.a)}${c.sample?' · พิกัดจำลอง':''}</small>${c.note?'<div class="note">'+esc(c.note)+'</div>':''}
+ ${x.done?'<p class="tip">ส่งแล้ว '+x.q+' ลูก · '+x.at+' น.</p>':x.arr?checkout(x):photo+order+B('ถึงร้านแล้ว','arriveHere()','wide primary','map-pin')}
+ </div><footer><button onclick="browse(${selected-1})" ${selected===0?'disabled':''}>${directionIcon(true)}ร้านก่อนหน้า</button><button onclick="browse(${selected+1})" ${selected===a.length-1?'disabled':''}>ร้านถัดไป${directionIcon()}</button></footer>${x!==current(a)&&current(a)?B('กลับไปยังงานปัจจุบัน','browse('+a.indexOf(current(a))+')','wide flat'):''}</section></main>`
 }
 login()
